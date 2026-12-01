@@ -1,12 +1,14 @@
 // Package shortcut puts magpie in the Start menu on Windows. There it is
-// one exe with no installer, so nothing else would: the first start of the
-// desktop app makes a Magpie shortcut in the user's Start menu opening the
-// exe it runs as, and Windows search finds it by that. It is made once:
-// magpie remembers it did, and a shortcut the user deleted stays deleted
-// (#508); one still there is pointed at the exe again when that was moved.
-// A portable magpie (a data folder beside it) makes none and registers
-// nothing, leaving no trace on the machine. Elsewhere it does nothing —
-// the Mac has the app in Applications, Linux its own ways.
+// one exe installed by itself, with no installer to do it, so nothing else
+// would: the first start of the desktop app makes a Magpie shortcut in the
+// user's Start menu opening the exe it runs as, and Windows search finds it
+// by that. It is made once: magpie remembers it did, and a shortcut the
+// user deleted stays deleted (#508); one still there is pointed at the exe
+// again when that was moved. A portable magpie (a data folder beside it)
+// makes none and registers nothing, leaving no trace on the machine, and
+// neither does one an installer of magpie's own put here (installed), whose
+// shortcut and Installed apps entry are the installer's. Elsewhere it does
+// nothing — the Mac has the app in Applications, Linux its own ways.
 package shortcut
 
 import (
@@ -37,13 +39,16 @@ var (
 	register = registerAppPath
 	// registered reports whether a magpie registered itself there before
 	registered = registeredAppPath
+	// installed reports whether an installer of magpie's own installed it
+	installed = installedByInstaller
 )
 
 // Ensure makes the shortcut on the first start, keeps it pointed at this
 // magpie after that while it is there, and never makes it again once the
-// user deleted it. A portable magpie makes none. It fails quietly — magpie
-// runs the same without one — and is skipped with MAGPIE_NO_SHORTCUT=1
-// (tests, sandboxes).
+// user deleted it. A portable magpie makes none, and so does one an
+// installer of magpie's own installed. It fails quietly — magpie runs the
+// same without one — and is skipped with MAGPIE_NO_SHORTCUT=1 (tests,
+// sandboxes).
 func Ensure() {
 	if os.Getenv("MAGPIE_NO_SHORTCUT") == "1" {
 		return
@@ -68,6 +73,12 @@ var errNoStartMenu = errors.New("no Start menu here")
 // made.
 func ensure(exe, portable, state string) error {
 	if portable != "" {
+		return nil
+	}
+	// an installer of magpie's own (winget's, or the setup.exe from a
+	// release) made the shortcut and the Installed apps entry; magpie's own
+	// beside them would be a second Magpie row to uninstall from
+	if installed() {
 		return nil
 	}
 	lnk, err := startMenu()

@@ -8,6 +8,34 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
+// The installer's record of itself is what installedByInstaller reads: the
+// `Installer` value in installer\magpie.iss, none for a magpie installed by
+// itself.
+func TestInstalledByInstaller(t *testing.T) {
+	was := installerKey
+	installerKey = `Software\magpie-test\` + t.Name()
+	t.Cleanup(func() {
+		registry.DeleteKey(registry.CURRENT_USER, installerKey)
+		registry.DeleteKey(registry.CURRENT_USER, `Software\magpie-test`)
+		installerKey = was
+	})
+	if installedByInstaller() {
+		t.Fatal("nothing recorded, and it says an installer put magpie here")
+	}
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, installerKey, registry.SET_VALUE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := k.SetStringValue(installerValue, "winget"); err != nil {
+		k.Close()
+		t.Fatal(err)
+	}
+	k.Close()
+	if !installedByInstaller() {
+		t.Fatal("winget's record not read")
+	}
+}
+
 // A shortcut is made, left be while it opens this exe, and pointed at the
 // exe again once that was moved.
 func TestWrite(t *testing.T) {

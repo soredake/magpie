@@ -78,6 +78,30 @@ func unregisterUninstall(exe string) error {
 	return registry.DeleteKey(registry.CURRENT_USER, uninstallKey)
 }
 
+// installerKey is where an installer of magpie records itself, in the
+// `Installer` value: `winget` for winget's install (the INSTALLER=winget
+// switch its manifest passes, as oh-my-posh's MSI takes it) and `manual`
+// for the setup.exe run by hand. A magpie installed by itself has none. A
+// var so the test writes a key of its own.
+var installerKey = `Software\magpie`
+
+// installerValue is the value in installerKey the installer's name is in.
+const installerValue = "Installer"
+
+// installedByInstaller reports whether an installer of magpie's own put
+// magpie here, and so put its Start menu shortcut and Installed apps entry
+// there itself: magpie then leaves those to it rather than adding a second
+// row of its own beside them.
+func installedByInstaller() bool {
+	k, err := registry.OpenKey(registry.CURRENT_USER, installerKey, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	v, _, err := k.GetStringValue(installerValue)
+	return err == nil && v != ""
+}
+
 func registeredAppPath() bool {
 	k, err := registry.OpenKey(registry.CURRENT_USER, appPath, registry.QUERY_VALUE)
 	if err != nil {

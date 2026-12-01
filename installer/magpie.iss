@@ -11,6 +11,16 @@
 ; every agent is put back the way it was while magpie's settings, providers,
 ; sign-ins and usage in %USERPROFILE%\.config\magpie stay, so installing
 ; again finds everything as it was.
+;
+; A package manager names itself on the command line, as oh-my-posh's MSI
+; takes INSTALLER:
+;
+;   magpie-...-setup.exe /VERYSILENT /INSTALLER=winget
+;
+; The value is recorded in HKCU\Software\magpie's `Installer`, and magpie
+; leaves the Start menu shortcut and the Installed apps entry to this
+; installer from then on instead of adding its own beside them. Without it
+; the value is `manual`: this installer put them there too.
 
 #ifndef MyAppVersion
   #define MyAppVersion "dev"
@@ -101,6 +111,10 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\App Paths\magpie.
 ; The folder magpie's own updater installed itself into, so an update
 ; replaces this copy rather than putting a second one in the default folder.
 Root: HKCU; Subkey: "Software\magpie"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"; Flags: uninsdeletevalue
+; The installer that installed magpie (INSTALLER=winget, or "manual"):
+; magpie reads it at every start and leaves the Start menu shortcut, App
+; Paths and Installed apps entry to this installer (shortcut.Ensure).
+Root: HKCU; Subkey: "Software\magpie"; ValueType: string; ValueName: "Installer"; ValueData: "{code:InstallerValue}"; Flags: uninsdeletevalue
 
 [Run]
 ; Only when it was running before the install: close it, update it, and put
@@ -117,6 +131,38 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "uninstall --yes --keep-data"; Fl
 [Code]
 var
   MagpieWasRunning: Boolean;
+
+// InstallerValue is the installer that installed magpie, as it named itself
+// on the command line: INSTALLER=winget (or /INSTALLER=winget) from winget's
+// switches, anything else a package manager calls itself. "manual" when it
+// said nothing, the setup.exe run by hand. Param is what {code:} passes,
+// nothing where the script names none.
+function InstallerValue(Param: String): String;
+var
+  V: String;
+  At: Integer;
+begin
+  V := ExpandConstant('{param:INSTALLER}');
+  if V = '' then
+  begin
+    // a bare NAME=value, which {param:} doesn't take for one of its own
+    V := Uppercase(GetCmdTail());
+    At := Pos('INSTALLER=', V);
+    if At > 0 then
+    begin
+      V := Copy(V, At + Length('INSTALLER='), Length(V));
+      At := Pos(' ', V);
+      if At > 0 then
+        V := Copy(V, 1, At - 1);
+      V := RemoveQuotes(V);
+    end
+    else
+      V := '';
+  end;
+  if V = '' then
+    V := 'manual';
+  Result := Lowercase(V);
+end;
 
 // MagpieRunning: is a magpie.exe process alive? tasklist's exact-name filter
 // keeps out anything else, and /FO CSV keeps its lines to one process each.

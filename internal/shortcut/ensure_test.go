@@ -20,8 +20,8 @@ func fake(t *testing.T) (*fakeSystem, string) {
 	dir := t.TempDir()
 	f := &fakeSystem{lnk: filepath.Join(dir, "Start Menu", "Programs", Name+".lnk")}
 	os.MkdirAll(filepath.Dir(f.lnk), 0o755)
-	oldMenu, oldWrite, oldReg, oldRegd := startMenu, writeLink, register, registered
-	t.Cleanup(func() { startMenu, writeLink, register, registered = oldMenu, oldWrite, oldReg, oldRegd })
+	oldMenu, oldWrite, oldReg, oldRegd, oldInst := startMenu, writeLink, register, registered, installed
+	t.Cleanup(func() { startMenu, writeLink, register, registered, installed = oldMenu, oldWrite, oldReg, oldRegd, oldInst })
 	startMenu = func() (string, error) { return f.lnk, nil }
 	writeLink = func(lnk, exe string) (bool, error) {
 		f.writes++
@@ -29,6 +29,7 @@ func fake(t *testing.T) (*fakeSystem, string) {
 	}
 	register = func(exe string) { f.paths = append(f.paths, exe) }
 	registered = func() bool { return f.before }
+	installed = func() bool { return false }
 	return f, filepath.Join(dir, "magpie", StateName)
 }
 
@@ -103,6 +104,20 @@ func TestEnsurePortable(t *testing.T) {
 	}
 	if f.writes != 0 || exists(f.lnk) || len(f.paths) != 0 || exists(state) {
 		t.Fatalf("portable: %d writes, shortcut %v, App Paths %v, state %v", f.writes, exists(f.lnk), f.paths, exists(state))
+	}
+}
+
+// An installer of magpie's own put the shortcut and the Installed apps
+// entry there (winget, INSTALLER=winget): magpie adds none of its own
+// beside them, and keeps no state either.
+func TestEnsureInstallerManaged(t *testing.T) {
+	f, state := fake(t)
+	installed = func() bool { return true }
+	if err := ensure(`C:\Tools\magpie.exe`, "", state); err != nil {
+		t.Fatal(err)
+	}
+	if f.writes != 0 || exists(f.lnk) || len(f.paths) != 0 || exists(state) {
+		t.Fatalf("installer-managed: %d writes, shortcut %v, App Paths %v, state %v", f.writes, exists(f.lnk), f.paths, exists(state))
 	}
 }
 

@@ -402,7 +402,8 @@ func Run(version string, showMain bool, link string) error {
 		if err := registerScheme(); err != nil {
 			log.Println("magpie:// links:", err)
 		}
-		// Windows has no installer to put magpie in the Start menu
+		// Windows has no installer to put magpie in the Start menu, unless
+		// one of magpie's own did (shortcut.Ensure leaves it to that one)
 		shortcut.Ensure()
 		// Open at login as this version writes it (the Mac's, so a restart
 		// to update from a magpie opened at login comes back)
