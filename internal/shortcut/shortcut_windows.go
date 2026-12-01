@@ -102,6 +102,14 @@ func installedByInstaller() bool {
 	return err == nil && v != ""
 }
 
+// dropOwnUninstall takes out the Installed apps entry magpie wrote for
+// itself, while it names exe: the installer of magpie's own has one of its
+// own, and this one beside it would list magpie twice. The App Paths entry
+// the installer wrote stays.
+func dropOwnUninstall(exe string) {
+	_ = unregisterUninstall(exe)
+}
+
 func registeredAppPath() bool {
 	k, err := registry.OpenKey(registry.CURRENT_USER, appPath, registry.QUERY_VALUE)
 	if err != nil {

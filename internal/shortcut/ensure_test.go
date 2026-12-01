@@ -21,7 +21,11 @@ func fake(t *testing.T) (*fakeSystem, string) {
 	f := &fakeSystem{lnk: filepath.Join(dir, "Start Menu", "Programs", Name+".lnk")}
 	os.MkdirAll(filepath.Dir(f.lnk), 0o755)
 	oldMenu, oldWrite, oldReg, oldRegd, oldInst := startMenu, writeLink, register, registered, installed
-	t.Cleanup(func() { startMenu, writeLink, register, registered, installed = oldMenu, oldWrite, oldReg, oldRegd, oldInst })
+	oldDrop := dropUninstall
+	t.Cleanup(func() {
+		startMenu, writeLink, register, registered, installed = oldMenu, oldWrite, oldReg, oldRegd, oldInst
+		dropUninstall = oldDrop
+	})
 	startMenu = func() (string, error) { return f.lnk, nil }
 	writeLink = func(lnk, exe string) (bool, error) {
 		f.writes++
@@ -30,6 +34,7 @@ func fake(t *testing.T) (*fakeSystem, string) {
 	register = func(exe string) { f.paths = append(f.paths, exe) }
 	registered = func() bool { return f.before }
 	installed = func() bool { return false }
+	dropUninstall = func(string) {}
 	return f, filepath.Join(dir, "magpie", StateName)
 }
 
@@ -109,15 +114,21 @@ func TestEnsurePortable(t *testing.T) {
 
 // An installer of magpie's own put the shortcut and the Installed apps
 // entry there (winget, INSTALLER=winget): magpie adds none of its own
-// beside them, and keeps no state either.
+// beside them, keeps no state, and drops the Installed apps entry one that
+// installed itself left behind.
 func TestEnsureInstallerManaged(t *testing.T) {
 	f, state := fake(t)
 	installed = func() bool { return true }
+	var dropped []string
+	dropUninstall = func(exe string) { dropped = append(dropped, exe) }
 	if err := ensure(`C:\Tools\magpie.exe`, "", state); err != nil {
 		t.Fatal(err)
 	}
 	if f.writes != 0 || exists(f.lnk) || len(f.paths) != 0 || exists(state) {
 		t.Fatalf("installer-managed: %d writes, shortcut %v, App Paths %v, state %v", f.writes, exists(f.lnk), f.paths, exists(state))
+	}
+	if len(dropped) != 1 || dropped[0] != `C:\Tools\magpie.exe` {
+		t.Fatalf("stale Installed apps entries dropped %v", dropped)
 	}
 }
 

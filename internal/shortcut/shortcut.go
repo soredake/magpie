@@ -41,6 +41,9 @@ var (
 	registered = registeredAppPath
 	// installed reports whether an installer of magpie's own installed it
 	installed = installedByInstaller
+	// dropUninstall takes out the Installed apps entry a magpie that
+	// installed itself left in place of the installer's
+	dropUninstall = dropOwnUninstall
 )
 
 // Ensure makes the shortcut on the first start, keeps it pointed at this
@@ -79,6 +82,9 @@ func ensure(exe, portable, state string) error {
 	// release) made the shortcut and the Installed apps entry; magpie's own
 	// beside them would be a second Magpie row to uninstall from
 	if installed() {
+		// one this copy left when it installed itself (an Installer value
+		// written over a magpie that had no installer) is stale from here on
+		dropUninstall(exe)
 		return nil
 	}
 	lnk, err := startMenu()
