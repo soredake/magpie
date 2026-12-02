@@ -29,8 +29,9 @@ func TestUpdateNotWritableSaysWhy(t *testing.T) {
 	old := Version
 	Version = "0.1.10"
 	defer func() { Version = old }()
-	was := canElevate
-	defer func() { canElevate = was }()
+	was, wasI := canElevate, installerOf
+	defer func() { canElevate, installerOf = was, wasI }()
+	installerOf = func() string { return "" }
 
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "magpie.exe")

@@ -14,4 +14,6 @@ func unregisterAppPath(string) error { return nil }
 
 func installedByInstaller() bool { return false }
 
+func installerName() string { return "" }
+
 func dropOwnUninstall(string) {}

@@ -88,6 +88,21 @@ func PackagedBy(exe string) *Packaged {
 	return packagedIn("/", runtime.GOOS, exe)
 }
 
+// PackagedByInstaller is the manager that installed magpie, told by the
+// installer of magpie's own that put it here (shortcut.Installer, the
+// INSTALLER value installer\magpie.iss records): winget installed its copy
+// and updates it, as it does the portable package of its own that
+// packagedOnWindows finds. nil for "manual", the setup.exe run by hand,
+// whose copy magpie updates itself, and for a name magpie knows no manager
+// by. The package's id isn't known here: winget's own manifest for magpie
+// names it, and nothing is guessed.
+func PackagedByInstaller(installer string) *Packaged {
+	if strings.EqualFold(installer, "winget") {
+		return &Packaged{Manager: "winget"}
+	}
+	return nil
+}
+
 // rpmOwner is the rpm package owning path, "" when none; a test stands in
 // for it. rpm's database is SQLite (or Berkeley DB), read through rpm.
 var rpmOwner = func(path string) string {

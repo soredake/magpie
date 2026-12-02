@@ -17,6 +17,7 @@ import (
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
+	"github.com/yetone/magpie/internal/shortcut"
 	"github.com/yetone/magpie/internal/update"
 )
 
@@ -42,7 +43,8 @@ type updater struct {
 	exe    string // not in a .app: the binary to replace, "" when not writable
 	exeDir string // not in a .app: the binary's folder, named when it is stuck there
 	// stuck "package": the package manager that installed the binary,
-	// which updates it instead (update.PackagedBy)
+	// which updates it instead (update.PackagedBy, and the installer of
+	// magpie's own that recorded itself, update.PackagedByInstaller)
 	packaged *update.Packaged
 	self     os.FileInfo // exe (in a .app: bundleExe) as this process started from it
 	retry    bool        // error: the download failed, and may be tried again
@@ -321,6 +323,15 @@ func (u *updater) placeExe(exe string) {
 		u.stuck, u.packaged = "package", p
 		return
 	}
+	// an installer of magpie's own updates the copy it put here, when it is a
+	// manager that does (winget, INSTALLER=winget in its switches): magpie
+	// replacing that file would leave the manager's record naming the version
+	// it installed, as a package's copy does. The setup.exe run by hand is
+	// magpie's own update to do, and says "manual".
+	if p := packagedByInstaller(installerOf()); p != nil {
+		u.stuck, u.packaged = "package", p
+		return
+	}
 	if u.stuck = exeStuck(u.exeDir); u.stuck != "" {
 		return
 	}
@@ -352,9 +363,11 @@ func exeStuck(dir string) string {
 // canElevate is update.CanElevate, inContainer gateway.InContainer; tests
 // stand in for them.
 var (
-	canElevate  = update.CanElevate
-	inContainer = gateway.InContainer
-	packagedBy  = update.PackagedBy
+	canElevate          = update.CanElevate
+	inContainer         = gateway.InContainer
+	packagedBy          = update.PackagedBy
+	packagedByInstaller = update.PackagedByInstaller
+	installerOf         = shortcut.Installer
 )
 
 type packagedJSON struct {

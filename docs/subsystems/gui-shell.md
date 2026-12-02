@@ -1917,6 +1917,22 @@ v0.1.4166's release check waited on the dialog with no gateway
 [`install_test.go`](../../internal/update/install_test.go),
 `TestInstallWordsEveryLanguage` and `TestInstallDialogSaysTheDownloadCanGo`.
 
+An installer of magpie's own ([`installer/magpie.iss`](../../installer/magpie.iss),
+compiled by `installer/build.ps1`) records itself in `HKCU\Software\magpie`'s
+`Installer`: `winget` when winget's manifest passes `INSTALLER=winget` in its
+switches, as oh-my-posh's MSI takes it, `manual` for the setup.exe run by
+hand. `shortcut.Installer` reads it, and two things follow. magpie puts no
+Start menu shortcut, App Paths or Installed apps entry of its own beside the
+installer's, and drops the Installed apps entry (and the `start-menu-shortcut`
+record) a copy that installed itself left there (`TestEnsureInstallerManaged`).
+And a copy winget installed is winget's to update, as one from its portable
+package is: `update.PackagedByInstaller` gives `placeExe`
+the `package` manager, the Version row says winget updates it and how
+(`winget upgrade magpie`, its manifest naming the id), and magpie downloads
+and replaces nothing (`TestUpdateInstalledByWingetLeavesItToWinget`,
+`TestPackagedByInstaller`). The setup run by hand is `manual`, and that copy
+updates itself as before.
+
 ## Verification
 
 The session readers include Cursor CLI chat stores, Cursor editor project

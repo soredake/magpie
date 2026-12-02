@@ -92,14 +92,20 @@ const installerValue = "Installer"
 // magpie here, and so put its Start menu shortcut and Installed apps entry
 // there itself: magpie then leaves those to it rather than adding a second
 // row of its own beside them.
-func installedByInstaller() bool {
+func installedByInstaller() bool { return installerName() != "" }
+
+// installerName is the Installer value, "" when no installer recorded one.
+func installerName() string {
 	k, err := registry.OpenKey(registry.CURRENT_USER, installerKey, registry.QUERY_VALUE)
 	if err != nil {
-		return false
+		return ""
 	}
 	defer k.Close()
 	v, _, err := k.GetStringValue(installerValue)
-	return err == nil && v != ""
+	if err != nil {
+		return ""
+	}
+	return v
 }
 
 // dropOwnUninstall takes out the Installed apps entry magpie wrote for

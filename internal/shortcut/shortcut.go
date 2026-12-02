@@ -46,6 +46,12 @@ var (
 	dropUninstall = dropOwnUninstall
 )
 
+// Installer is the installer that put magpie here, as it recorded itself
+// (installer\magpie.iss writes the INSTALLER value it was given: `winget`
+// for winget's install, `manual` for the setup.exe run by hand), "" when
+// magpie installed itself, or nothing said.
+func Installer() string { return installerName() }
+
 // Ensure makes the shortcut on the first start, keeps it pointed at this
 // magpie after that while it is there, and never makes it again once the
 // user deleted it. A portable magpie makes none, and so does one an
@@ -83,8 +89,10 @@ func ensure(exe, portable, state string) error {
 	// beside them would be a second Magpie row to uninstall from
 	if installed() {
 		// one this copy left when it installed itself (an Installer value
-		// written over a magpie that had no installer) is stale from here on
+		// written over a magpie that had no installer) is stale from here on,
+		// and so is its record of having made a shortcut
 		dropUninstall(exe)
+		os.Remove(state)
 		return nil
 	}
 	lnk, err := startMenu()

@@ -1,0 +1,73 @@
+name: Windows installer
+
+# The Inno Setup script (installer/magpie.iss) compiled around both Windows
+# builds, as installer/build.ps1 does on a machine with Go and Inno Setup.
+# It checks the script and the builds it wraps; releases are built and
+# signed in yetone/magpie-releases.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'installer/**'
+      - 'Makefile'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/installer.yml'
+  pull_request:
+    paths:
+      - 'installer/**'
+      - '.github/workflows/installer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # build.ps1 names the setup after `git describe --tags`: the
+          # shallow checkout a PR gets has no tags to describe.
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # make for release-windows, which the recipes write in sh; Inno
+      # Setup where build.ps1 looks for ISCC.exe.
+      - name: Install make and Inno Setup
+        shell: bash
+        run: |
+          choco install make innosetup -y --no-progress
+          make --version
+          ls "/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+
+      # The two exes the installer wraps: dist\magpie-windows-amd64.exe and
+      # -arm64.exe, with the icon, version and manifest from build/windows.
+      - name: Build both Windows builds
+        shell: bash
+        run: make release-windows
+
+      - name: Build both installers
+        shell: pwsh
+        run: |
+          ./installer/build.ps1 -Arch amd64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./installer/build.ps1 -Arch arm64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist/*-setup.exe | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: magpie-windows-setup
+          path: dist/*-setup.exe
+          if-no-files-found: error
