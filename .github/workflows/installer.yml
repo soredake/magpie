@@ -53,9 +53,17 @@ jobs:
 
       # The two exes the installer wraps: dist\magpie-windows-amd64.exe and
       # -arm64.exe, with the icon, version and manifest from build/windows.
+      # The recipes are sh (for arch in …; do … done): make for Windows runs
+      # them through COMSPEC unless SHELL names a shell it can spawn, which
+      # in a cmd.exe one is a syntax error. The dry run fails here, with what
+      # it could not read, rather than halfway through a build.
       - name: Build both Windows builds
         shell: bash
-        run: make release-windows
+        env:
+          SHELL: bash
+        run: |
+          make -n release-windows > /dev/null
+          make release-windows
 
       - name: Build both installers
         shell: pwsh

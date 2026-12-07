@@ -39,18 +39,21 @@ var (
 	register = registerAppPath
 	// registered reports whether a magpie registered itself there before
 	registered = registeredAppPath
-	// installed reports whether an installer of magpie's own installed it
-	installed = installedByInstaller
+	// installed reports whether an installer of magpie's own installed this
+	// exe
+	installed = installerInstalled
 	// dropUninstall takes out the Installed apps entry a magpie that
 	// installed itself left in place of the installer's
 	dropUninstall = dropOwnUninstall
 )
 
-// Installer is the installer that put magpie here, as it recorded itself
+// Installer is the installer that put exe here, as it recorded itself
 // (installer\magpie.iss writes the INSTALLER value it was given: `winget`
 // for winget's install, `manual` for the setup.exe run by hand), "" when
-// magpie installed itself, or nothing said.
-func Installer() string { return installerName() }
+// magpie installed itself, nothing said, or the record is another copy's:
+// the record is one per user, and a portable magpie or a second copy
+// beside an installed one is magpie's own to update and to register.
+func Installer(exe string) string { return installerOf(exe) }
 
 // Ensure makes the shortcut on the first start, keeps it pointed at this
 // magpie after that while it is there, and never makes it again once the
@@ -87,7 +90,7 @@ func ensure(exe, portable, state string) error {
 	// an installer of magpie's own (winget's, or the setup.exe from a
 	// release) made the shortcut and the Installed apps entry; magpie's own
 	// beside them would be a second Magpie row to uninstall from
-	if installed() {
+	if installed(exe) {
 		// one this copy left when it installed itself (an Installer value
 		// written over a magpie that had no installer) is stale from here on,
 		// and so is its record of having made a shortcut

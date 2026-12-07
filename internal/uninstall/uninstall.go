@@ -57,10 +57,16 @@ type Report struct {
 	CodexApp bool `json:"codexApp,omitempty"`
 	// Exe is the magpie executable, left where it is
 	Exe string `json:"exe"`
+	// Blocked: the installer of magpie's own put this copy here and takes
+	// it off; nothing was changed, and this says how to
+	Blocked string `json:"blocked,omitempty"`
 }
 
 // Failed says whether anything couldn't be done.
 func (r *Report) Failed() bool {
+	if r.Blocked != "" {
+		return true
+	}
 	for _, l := range [][]Done{r.Agents, r.System, r.Data} {
 		for _, d := range l {
 			if d.Err != "" {
@@ -87,17 +93,26 @@ var (
 	}
 	autostartOff   = func() error { return autostart.Set(false) }
 	removeShortcut = shortcut.Remove
-	removeScheme   = unregisterScheme
-	endPII         = pii.Remove
-	forgetInstall  = update.ForgetInstallDir
-	executable     = os.Executable
-	wired          = (*agent.Agent).Wired
-	disconnectOne  = disconnect
+	// installerOf is shortcut.Installer: the installer that put this exe
+	// here, "" when magpie installed itself
+	installerOf   = shortcut.Installer
+	removeScheme  = unregisterScheme
+	endPII        = pii.Remove
+	forgetInstall = update.ForgetInstallDir
+	executable    = os.Executable
+	wired         = (*agent.Agent).Wired
+	disconnectOne = disconnect
 )
 
 // codexAppWait is how long Run waits for a running Codex turn to end
 // before it restarts the Codex app's app-server.
 var codexAppWait = 30 * time.Second
+
+// FromInstaller says this run is the installer's own uninstaller's
+// (`magpie uninstall --yes --keep-data --from-installer`), which took its
+// files and its Installed apps entry away itself: what System removes here
+// is then what it would have left behind.
+var FromInstaller bool
 
 // Connected are the agents magpie is in now, which Run disconnects.
 func Connected() []*agent.Agent {
@@ -173,6 +188,17 @@ func disconnect(a *agent.Agent) error {
 // service, opening at login, its Start menu shortcut and links.
 func System(r *Report) {
 	exe, _ := executable()
+	// the installer of magpie's own wrote the Start menu shortcut, the App
+	// Paths and its Installed apps entry, and uninstalls the copy it put
+	// here: taking them out now would leave magpie listed with nothing to
+	// start it and no uninstaller in reach (and the Installer value gone,
+	// so the next install's copy reads as magpie's own). It runs this again
+	// with --from-installer, which is when they go.
+	if !FromInstaller && installerOf(exe) != "" {
+		r.Blocked = "the installer of magpie's own installed this copy: uninstall magpie in Settings › Apps › Installed apps (or run " +
+			filepath.Join(filepath.Dir(exe), "unins000.exe") + "), which takes it off and keeps your settings. Nothing was changed"
+		return
+	}
 	for _, s := range []struct {
 		what string
 		do   func() error
@@ -298,6 +324,10 @@ func Run(ctx context.Context) *Report {
 	r := &Report{}
 	// the service first: one still serving would put magpie back
 	System(r)
+	if r.Blocked != "" {
+		r.Exe, _ = executable()
+		return r
+	}
 	Agents(ctx, r)
 	Data(r)
 	r.Exe, _ = executable()
@@ -313,6 +343,10 @@ func Run(ctx context.Context) *Report {
 func KeepData(ctx context.Context) *Report {
 	r := &Report{}
 	System(r)
+	if r.Blocked != "" {
+		r.Exe, _ = executable()
+		return r
+	}
 	Agents(ctx, r)
 	r.Exe, _ = executable()
 	return r
@@ -367,6 +401,10 @@ func samePath(a, b string) bool { return filepath.Clean(a) == filepath.Clean(b) 
 // Says is the report as lines, for the terminal and the app's log.
 func (r *Report) Says() []string {
 	var out []string
+	if r.Blocked != "" {
+		out = append(out, "! "+r.Blocked)
+		return out
+	}
 	line := func(kind string, d Done) {
 		if d.Err != "" {
 			out = append(out, fmt.Sprintf("! %s %s: %s", kind, d.What, d.Err))

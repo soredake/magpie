@@ -126,7 +126,7 @@ Filename: "{app}\{#MyAppExeName}"; Description: "Start magpie"; Flags: nowait; C
 ; had (Codex's config.toml, Claude Code's settings), stops its background
 ; service, removes its login item and app registration. --keep-data stops
 ; short of deleting settings, providers, sign-ins and usage.
-Filename: "{app}\{#MyAppExeName}"; Parameters: "uninstall --yes --keep-data"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "MagpieUninstall"
+Filename: "{app}\{#MyAppExeName}"; Parameters: "uninstall --yes --keep-data --from-installer"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "MagpieUninstall"
 
 [Code]
 var

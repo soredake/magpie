@@ -33,7 +33,7 @@ func fake(t *testing.T) (*fakeSystem, string) {
 	}
 	register = func(exe string) { f.paths = append(f.paths, exe) }
 	registered = func() bool { return f.before }
-	installed = func() bool { return false }
+	installed = func(string) bool { return false }
 	dropUninstall = func(string) {}
 	return f, filepath.Join(dir, "magpie", StateName)
 }
@@ -118,9 +118,18 @@ func TestEnsurePortable(t *testing.T) {
 // installed itself left behind.
 func TestEnsureInstallerManaged(t *testing.T) {
 	f, state := fake(t)
-	installed = func() bool { return true }
+	var saw []string
+	installed = func(exe string) bool { saw = append(saw, exe); return true }
 	var dropped []string
 	dropUninstall = func(exe string) { dropped = append(dropped, exe) }
+	// a record from when this copy installed itself is what the start
+	// clears, so it has to be there to be cleared
+	if err := os.MkdirAll(filepath.Dir(state), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(state, []byte(`C:\Tools\magpie.exe`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := ensure(`C:\Tools\magpie.exe`, "", state); err != nil {
 		t.Fatal(err)
 	}
@@ -129,6 +138,9 @@ func TestEnsureInstallerManaged(t *testing.T) {
 	}
 	if len(dropped) != 1 || dropped[0] != `C:\Tools\magpie.exe` {
 		t.Fatalf("stale Installed apps entries dropped %v", dropped)
+	}
+	if len(saw) != 1 || saw[0] != `C:\Tools\magpie.exe` {
+		t.Fatalf("the installer was asked about %v, not this exe", saw)
 	}
 }
 

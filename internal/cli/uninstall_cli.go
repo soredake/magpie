@@ -15,7 +15,7 @@ import (
 	"github.com/yetone/magpie/internal/uninstall"
 )
 
-const uninstallUsage = "usage: magpie uninstall [--yes] [--keep-data]"
+const uninstallUsage = "usage: magpie uninstall [--yes] [--keep-data] [--from-installer]"
 
 // what uninstallCmd asks of the system; the tests put fakes in
 var (
@@ -31,7 +31,10 @@ var (
 // pointed at a gateway that was gone (Jevik_AI on X). It asks first on a
 // terminal; with no terminal to ask on, only --yes does it. --keep-data
 // does all but deleting its files, for install.sh --uninstall, which keeps
-// them for a magpie installed again.
+// them for a magpie installed again. --from-installer is the installer of
+// magpie's own uninstaller's, which took its files and its Installed apps
+// entry away itself: without it a copy it installed is left alone, and the
+// run says to uninstall it there.
 func uninstallCmd(args []string) error {
 	yes, keepData := false, false
 	for _, a := range args {
@@ -40,6 +43,8 @@ func uninstallCmd(args []string) error {
 			yes = true
 		case "--keep-data":
 			keepData = true
+		case "--from-installer":
+			uninstall.FromInstaller = true
 		default:
 			return fmt.Errorf("unknown %q: nothing was changed\n%s", a, uninstallUsage)
 		}
@@ -106,6 +111,9 @@ func uninstallCmd(args []string) error {
 		run = runKeepData
 	}
 	r := run(context.Background())
+	if r.Blocked != "" {
+		return fmt.Errorf("%s", r.Blocked)
+	}
 	for _, l := range r.Says() {
 		switch {
 		case strings.HasPrefix(l, "✓"):

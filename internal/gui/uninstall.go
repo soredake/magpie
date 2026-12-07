@@ -37,9 +37,13 @@ func uninstallRoutes(mux *http.ServeMux, w Windows) {
 			return
 		}
 		rep := &uninstall.Report{}
-		// the service first: one still serving would put magpie back
+		// the service first: one still serving would put magpie back. A
+		// copy the installer put here is left alone, and nothing else goes
+		// with it (uninstall.System says how to take it off).
 		uninstallSystem(rep)
-		uninstallAgents(r.Context(), rep)
+		if rep.Blocked == "" {
+			uninstallAgents(r.Context(), rep)
+		}
 		writeJSON(rw, struct {
 			*uninstall.Report
 			Failed bool     `json:"failed"`

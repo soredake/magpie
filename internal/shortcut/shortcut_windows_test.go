@@ -8,31 +8,56 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// The installer's record of itself is what installedByInstaller reads: the
-// `Installer` value in installer\magpie.iss, none for a magpie installed by
-// itself.
-func TestInstalledByInstaller(t *testing.T) {
-	was := installerKey
+// The installer's record is what installerOf reads: the `Installer` value
+// in installer\magpie.iss, and the Installed apps entry the setup wrote for
+// its own copy. None of it for a magpie installed by itself, and none of it
+// for another copy beside an installed one: the value is one per user, and
+// a portable magpie updates and registers itself.
+func TestInstallerOf(t *testing.T) {
+	was, wasSetup := installerKey, setupUninstallKey
 	installerKey = `Software\magpie-test\` + t.Name()
+	setupUninstallKey = installerKey + `\Uninstall\{TEST}_is1`
 	t.Cleanup(func() {
+		registry.DeleteKey(registry.CURRENT_USER, setupUninstallKey)
+		registry.DeleteKey(registry.CURRENT_USER, installerKey+`\Uninstall`)
 		registry.DeleteKey(registry.CURRENT_USER, installerKey)
 		registry.DeleteKey(registry.CURRENT_USER, `Software\magpie-test`)
-		installerKey = was
+		installerKey, setupUninstallKey = was, wasSetup
 	})
-	if installedByInstaller() {
-		t.Fatal("nothing recorded, and it says an installer put magpie here")
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "magpie", "magpie.exe")
+	portable := filepath.Join(dir, "usb", "magpie.exe")
+	for _, f := range []string{exe, portable} {
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte("MZ"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, installerKey, registry.SET_VALUE)
-	if err != nil {
-		t.Fatal(err)
+	if got := installerOf(exe); got != "" {
+		t.Fatalf("nothing recorded, and it says %q put magpie here", got)
 	}
-	if err := k.SetStringValue(installerValue, "winget"); err != nil {
-		k.Close()
-		t.Fatal(err)
+	set := func(key, name, value string) {
+		k, _, err := registry.CreateKey(registry.CURRENT_USER, key, registry.SET_VALUE)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer k.Close()
+		if err := k.SetStringValue(name, value); err != nil {
+			t.Fatal(err)
+		}
 	}
-	k.Close()
-	if !installedByInstaller() {
-		t.Fatal("winget's record not read")
+	set(installerKey, installerValue, "winget")
+	if got := installerOf(exe); got != "" {
+		t.Fatalf("the value alone named %q: the installer's own entry has to be exe's", got)
+	}
+	set(setupUninstallKey, "DisplayIcon", exe+",0")
+	if got := installerOf(exe); got != "winget" {
+		t.Fatalf("winget's record not read: %q", got)
+	}
+	if got := installerOf(portable); got != "" {
+		t.Fatalf("a portable copy beside it read as winget's: %q", got)
 	}
 }
 

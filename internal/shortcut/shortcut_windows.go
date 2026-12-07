@@ -88,11 +88,44 @@ var installerKey = `Software\magpie`
 // installerValue is the value in installerKey the installer's name is in.
 const installerValue = "Installer"
 
-// installedByInstaller reports whether an installer of magpie's own put
-// magpie here, and so put its Start menu shortcut and Installed apps entry
-// there itself: magpie then leaves those to it rather than adding a second
-// row of its own beside them.
-func installedByInstaller() bool { return installerName() != "" }
+// setupUninstallKey is the Installed apps entry the installer of magpie's
+// own writes, named by its AppId: the row magpie leaves to it, and what
+// says which copy is the installer's. A var so the test writes a key of
+// its own.
+var setupUninstallKey = `Software\Microsoft\Windows\CurrentVersion\Uninstall\{7D3C1B42-58A9-4C1E-9C6D-1F0B6A2E4C77}_is1`
+
+// installerOf is the installer that installed exe, "" when magpie
+// installed itself: the Installer value is one per user, so exe is held to
+// the entry the installer wrote for its own copy, and a portable magpie or
+// a second copy beside an installed one reads as magpie's own.
+func installerOf(exe string) string {
+	name := installerName()
+	if name == "" {
+		return ""
+	}
+	k, err := registry.OpenKey(registry.CURRENT_USER, setupUninstallKey, registry.QUERY_VALUE)
+	if err != nil {
+		return "" // nothing of the installer's to leave alone
+	}
+	defer k.Close()
+	same := func(v, want string) bool {
+		v = strings.TrimSuffix(v, ",0") // DisplayIcon may carry an icon index
+		return v != "" && strings.EqualFold(filepath.Clean(v), filepath.Clean(want))
+	}
+	if icon, _, _ := k.GetStringValue("DisplayIcon"); same(icon, exe) {
+		return name
+	}
+	if dir, _, _ := k.GetStringValue("InstallLocation"); same(dir, filepath.Dir(exe)) {
+		return name
+	}
+	return ""
+}
+
+// installerInstalled reports whether an installer of magpie's own put exe
+// here, and so put its Start menu shortcut, App Paths and Installed apps
+// entry there itself: magpie then leaves those to it rather than adding a
+// second row of its own beside them.
+func installerInstalled(exe string) bool { return installerOf(exe) != "" }
 
 // installerName is the Installer value, "" when no installer recorded one.
 func installerName() string {

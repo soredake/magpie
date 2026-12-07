@@ -328,7 +328,7 @@ func (u *updater) placeExe(exe string) {
 	// replacing that file would leave the manager's record naming the version
 	// it installed, as a package's copy does. The setup.exe run by hand is
 	// magpie's own update to do, and says "manual".
-	if p := packagedByInstaller(installerOf()); p != nil {
+	if p := packagedByInstaller(installerOf(exe)); p != nil {
 		u.stuck, u.packaged = "package", p
 		return
 	}

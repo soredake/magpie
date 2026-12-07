@@ -35,7 +35,7 @@ func TestUpdatePackagedLeavesItToTheManager(t *testing.T) {
 	wasE, wasP, wasI := canElevate, packagedBy, installerOf
 	defer func() { canElevate, packagedBy, installerOf = wasE, wasP, wasI }()
 	canElevate = func() bool { return true }
-	installerOf = func() string { return "" }
+	installerOf = func(string) string { return "" }
 
 	dir := t.TempDir() // writable: ownership alone decides
 	exe := filepath.Join(dir, "magpie")
@@ -97,7 +97,7 @@ func TestUpdateInstalledByWingetLeavesItToWinget(t *testing.T) {
 	if err := os.WriteFile(exe, []byte("magpie"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	installerOf = func() string { return "winget" }
+	installerOf = func(string) string { return "winget" }
 	u := &updater{}
 	u.placeExe(exe)
 	if u.exe != "" || u.stuck != "package" {
@@ -116,7 +116,7 @@ func TestUpdateInstalledByWingetLeavesItToWinget(t *testing.T) {
 	}
 
 	// the setup.exe run by hand leaves the copy to magpie's own updater
-	installerOf = func() string { return "manual" }
+	installerOf = func(string) string { return "manual" }
 	u = &updater{}
 	u.placeExe(exe)
 	if u.exe != exe || u.stuck != "" {

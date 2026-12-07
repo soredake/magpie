@@ -1921,7 +1921,11 @@ An installer of magpie's own ([`installer/magpie.iss`](../../installer/magpie.is
 compiled by `installer/build.ps1`) records itself in `HKCU\Software\magpie`'s
 `Installer`: `winget` when winget's manifest passes `INSTALLER=winget` in its
 switches, as oh-my-posh's MSI takes it, `manual` for the setup.exe run by
-hand. `shortcut.Installer` reads it, and two things follow. magpie puts no
+hand. `shortcut.Installer(exe)` reads it, and only for the copy the setup
+wrote: the value is one per user, so it is held to that installer's
+`Uninstall\{7D3C1B42-…}_is1` row (`DisplayIcon`, `InstallLocation`), and a
+portable magpie or a second copy beside an installed one is magpie's own to
+register and update. Two things follow. magpie puts no
 Start menu shortcut, App Paths or Installed apps entry of its own beside the
 installer's, and drops the Installed apps entry (and the `start-menu-shortcut`
 record) a copy that installed itself left there (`TestEnsureInstallerManaged`).
@@ -1931,7 +1935,12 @@ the `package` manager, the Version row says winget updates it and how
 (`winget upgrade magpie`, its manifest naming the id), and magpie downloads
 and replaces nothing (`TestUpdateInstalledByWingetLeavesItToWinget`,
 `TestPackagedByInstaller`). The setup run by hand is `manual`, and that copy
-updates itself as before.
+updates itself as before. Uninstalling goes the same way: `magpie uninstall`
+on a copy the installer put here changes nothing and says to remove it in
+Settings › Apps, since magpie's own run would take the shortcut, App Paths
+and the Installer value out and leave the installer's row and files
+(`uninstall.FromInstaller` is the flag the setup's uninstaller passes,
+which then does all as before; `TestInstallerManagedIsLeftToTheInstaller`).
 
 ## Verification
 

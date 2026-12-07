@@ -31,7 +31,7 @@ func TestUpdateInContainerSaysPullTheImage(t *testing.T) {
 	wasE, wasC, wasI := canElevate, inContainer, installerOf
 	t.Cleanup(func() { canElevate, inContainer, installerOf = wasE, wasC, wasI })
 	canElevate = func() bool { return false }
-	installerOf = func() string { return "" }
+	installerOf = func(string) string { return "" }
 
 	inContainer = func() bool { return true }
 	u := &updater{state: "available", latest: &update.Release{Version: "0.1.4479"}, channel: "daily"}
